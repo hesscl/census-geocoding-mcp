@@ -1,6 +1,6 @@
 {
   "name": "census-geocoding-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for the U.S. Census Bureau Geocoding Services API",
   "type": "module",
   "main": "dist/index.js",
@@ -14,7 +14,7 @@
     "prepare": "npm run build"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0"
+    "@modelcontextprotocol/sdk": "^1.27.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -22,5 +22,6 @@
   },
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "license": "MIT"
 }
