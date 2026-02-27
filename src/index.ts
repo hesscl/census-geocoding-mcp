@@ -4,6 +4,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 const BASE_URL = "https://geocoding.geo.census.gov/geocoder";
+const FETCH_TIMEOUT_MS = 30_000;
+const MAX_BATCH_RECORDS = 10_000;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -21,12 +23,29 @@ function buildSearchParams(params: Record<string, string | undefined>): string {
 }
 
 async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`HTTP ${response.status}: ${text.slice(0, 500)}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`HTTP ${response.status}: ${text.slice(0, 500)}`);
+    }
+    return response.json();
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
+}
+
+/** Escape a single CSV field per RFC 4180: wrap in double-quotes if the value
+ *  contains a comma, double-quote, CR, or LF; double any embedded double-quotes.
+ */
+function csvField(value: string | number): string {
+  const s = String(value);
+  if (s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r")) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
 }
 
 /** Convert an array of address objects to the CSV format expected by the batch endpoint.
@@ -42,11 +61,10 @@ function addressesToCsv(
   }>
 ): string {
   return addresses
-    .map(
-      (a) =>
-        [a.id, a.street, a.city ?? "", a.state ?? "", a.zip ?? ""]
-          .map((f) => (String(f).includes(",") ? `"${f}"` : String(f)))
-          .join(",")
+    .map((a) =>
+      [a.id, a.street, a.city ?? "", a.state ?? "", a.zip ?? ""]
+        .map(csvField)
+        .join(",")
     )
     .join("\n");
 }
@@ -62,6 +80,16 @@ function coordinatesToCsv(
     .join("\n");
 }
 
+/** Validate that a CSV string does not exceed the 10,000-record batch limit. */
+function validateCsvSize(csv: string): void {
+  const count = csv.split("\n").filter((l) => l.trim() !== "").length;
+  if (count > MAX_BATCH_RECORDS) {
+    throw new Error(
+      `Batch CSV exceeds the ${MAX_BATCH_RECORDS.toLocaleString()}-record limit (${count.toLocaleString()} rows found).`
+    );
+  }
+}
+
 /** POST multipart form data to the batch endpoint and return CSV text response */
 async function batchPost(
   url: string,
@@ -69,18 +97,24 @@ async function batchPost(
   fileFieldName: string,
   extraFields: Record<string, string>
 ): Promise<string> {
-  const formData = new FormData();
-  const blob = new Blob([fileContent], { type: "text/csv" });
-  formData.append(fileFieldName, blob, "batch.csv");
-  for (const [key, value] of Object.entries(extraFields)) {
-    formData.append(key, value);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const formData = new FormData();
+    const blob = new Blob([fileContent], { type: "text/csv" });
+    formData.append(fileFieldName, blob, "batch.csv");
+    for (const [key, value] of Object.entries(extraFields)) {
+      formData.append(key, value);
+    }
+    const response = await fetch(url, { method: "POST", body: formData, signal: controller.signal });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`HTTP ${response.status}: ${text.slice(0, 500)}`);
+    }
+    return response.text();
+  } finally {
+    clearTimeout(timer);
   }
-  const response = await fetch(url, { method: "POST", body: formData });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`HTTP ${response.status}: ${text.slice(0, 500)}`);
-  }
-  return response.text();
 }
 
 function formatResult(data: unknown): string {
@@ -379,9 +413,13 @@ server.tool(
   {
     longitude: z
       .number()
+      .min(-180)
+      .max(180)
       .describe("Longitude (X) in decimal degrees, e.g. -84.39215"),
     latitude: z
       .number()
+      .min(-90)
+      .max(90)
       .describe("Latitude (Y) in decimal degrees, e.g. 33.75649"),
     benchmark: z
       .string()
@@ -455,6 +493,7 @@ server.tool(
         "Either csv_content or a non-empty addresses array must be provided."
       );
     }
+    validateCsvSize(csvData);
     const result = await batchPost(
       `${BASE_URL}/locations/addressbatch`,
       csvData,
@@ -511,6 +550,7 @@ server.tool(
         "Either csv_content or a non-empty addresses array must be provided."
       );
     }
+    validateCsvSize(csvData);
     const result = await batchPost(
       `${BASE_URL}/geographies/addressbatch`,
       csvData,
@@ -542,8 +582,8 @@ server.tool(
       .array(
         z.object({
           id: z.union([z.string(), z.number()]).describe("Unique record ID"),
-          x: z.number().describe("Longitude"),
-          y: z.number().describe("Latitude"),
+          x: z.number().min(-180).max(180).describe("Longitude"),
+          y: z.number().min(-90).max(90).describe("Latitude"),
         })
       )
       .optional()
@@ -570,6 +610,7 @@ server.tool(
         "Either csv_content or a non-empty coordinates array must be provided."
       );
     }
+    validateCsvSize(csvData);
     const result = await batchPost(
       `${BASE_URL}/geographies/coordinatesbatch`,
       csvData,

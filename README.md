@@ -178,8 +178,8 @@ Reverse geocode a coordinate pair to Census geographies.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `longitude` | number | ✅ | Longitude (X) in decimal degrees, e.g. `-84.39215` |
-| `latitude` | number | ✅ | Latitude (Y) in decimal degrees, e.g. `33.75649` |
+| `longitude` | number | ✅ | Longitude (X) in decimal degrees, range `[-180, 180]`, e.g. `-84.39215` |
+| `latitude` | number | ✅ | Latitude (Y) in decimal degrees, range `[-90, 90]`, e.g. `33.75649` |
 | `benchmark` | string | ➖ | Default: `Public_AR_Current` |
 | `vintage` | string | ➖ | Default: `Current_Current` |
 | `layers` | string | ➖ | Comma-delimited layer names/IDs, or `all` |
@@ -223,7 +223,7 @@ Batch geography lookup for coordinate pairs.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `csv_content` | string | ➖ | Raw CSV: `UniqueID,Longitude,Latitude` per row |
-| `coordinates` | array | ➖ | Array of `{id, x, y}` objects |
+| `coordinates` | array | ➖ | Array of `{id, x, y}` objects; `x` (longitude) must be in `[-180, 180]`, `y` (latitude) in `[-90, 90]` |
 | `benchmark` | string | ➖ | Default: `Public_AR_Current` |
 | `vintage` | string | ➖ | Default: `Current_Current` |
 
@@ -258,11 +258,14 @@ npm start
 
 ## 📋 Notes & Limits
 
-- **Batch limit:** 10,000 records per file
+- **Batch limit:** 10,000 records per file — enforced client-side before the request is sent; exceeding it raises a clear error immediately
 - **No authentication required** — all endpoints are public
 - **Single-record responses** are JSON; **batch responses** are CSV text
 - **Default benchmark:** `Public_AR_Current` (current MAF/TIGER database)
 - **Default vintage:** `Current_Current` (required for all geography endpoints)
+- **Request timeout:** all API calls time out after **30 seconds**; the server raises an abort error rather than hanging indefinitely
+- **Coordinate validation:** `longitude` must be in `[-180, 180]` and `latitude` in `[-90, 90]`; out-of-range values are rejected before the request is sent
+- **CSV field escaping:** address fields passed to batch endpoints are escaped per RFC 4180 (embedded quotes doubled, fields containing commas or newlines quoted) to prevent malformed CSV
 - The underlying API is provided by the [U.S. Census Bureau](https://www.census.gov/) and subject to their [terms of service](https://www.census.gov/data/developers/about/terms-of-service.html)
 
 ---
