@@ -1,6 +1,6 @@
 # 🗺️ Census Geocoding MCP
 
-[![License: CC0-1.0](https://img.shields.io/badge/License-CC0_1.0-lightgrey.svg)](https://creativecommons.org/publicdomain/zero/1.0/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![MCP](https://img.shields.io/badge/MCP-compatible-blueviolet)](https://modelcontextprotocol.io)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18.0.0-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -259,11 +259,13 @@ npm start
 ## 📋 Notes & Limits
 
 - **Batch limit:** 10,000 records per file — enforced client-side before the request is sent; exceeding it raises a clear error immediately
+- **Batch size limit:** CSV content is additionally capped at **5 MB** (UTF-8 bytes) — this catches oversized inputs that could pass the row count check via very long lines
 - **No authentication required** — all endpoints are public
 - **Single-record responses** are JSON; **batch responses** are CSV text
 - **Default benchmark:** `Public_AR_Current` (current MAF/TIGER database)
 - **Default vintage:** `Current_Current` (required for all geography endpoints)
 - **Request timeout:** all API calls time out after **30 seconds**; the server raises an abort error rather than hanging indefinitely
+- **Input length validation:** all string parameters have maximum lengths enforced before any network request is made (`address` 200 chars, `street`/`city`/`urb`/`municipio` 100, `state`/`zip` 10, `benchmark`/`vintage` 50, `layers` 500)
 - **Coordinate validation:** `longitude` must be in `[-180, 180]` and `latitude` in `[-90, 90]`; out-of-range values are rejected before the request is sent
 - **CSV field escaping:** address fields passed to batch endpoints are escaped per RFC 4180 (embedded quotes doubled, fields containing commas or newlines quoted) to prevent malformed CSV
 - The underlying API is provided by the [U.S. Census Bureau](https://www.census.gov/) and subject to their [terms of service](https://www.census.gov/data/developers/about/terms-of-service.html)
@@ -280,8 +282,4 @@ npm start
 
 ## ⚖️ License
 
-This project is released into the public domain under the [Creative Commons Zero v1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/) license.
-
-To the extent possible under law, the author(s) have waived all copyright and related or neighboring rights to this work. You can copy, modify, distribute, and use it without asking permission.
-
-[![CC0](https://licensebuttons.net/p/zero/1.0/88x31.png)](https://creativecommons.org/publicdomain/zero/1.0/)
+This project is licensed under the [MIT License](LICENSE).
