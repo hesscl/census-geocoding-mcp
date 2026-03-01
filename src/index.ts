@@ -6,6 +6,7 @@ import { z } from "zod";
 const BASE_URL = "https://geocoding.geo.census.gov/geocoder";
 const FETCH_TIMEOUT_MS = 30_000;
 const MAX_BATCH_RECORDS = 10_000;
+const MAX_CSV_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -154,6 +155,7 @@ server.tool(
   {
     benchmark: z
       .string()
+      .max(50)
       .describe(
         'The benchmark name or numerical ID (e.g. "Public_AR_Current" or "4"). Use list_benchmarks to see available options.'
       ),
@@ -176,11 +178,13 @@ server.tool(
   {
     address: z
       .string()
+      .max(200)
       .describe(
         "The full address on one line, comma-separated. Example: '4600 Silver Hill Rd, Washington, DC, 20233'"
       ),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe(
         'Benchmark name or ID (default: "Public_AR_Current"). Use list_benchmarks for options.'
@@ -206,12 +210,14 @@ server.tool(
   {
     street: z
       .string()
+      .max(100)
       .describe("House number and street name, e.g. '101 Marietta St'"),
-    city: z.string().optional().describe("City name"),
-    state: z.string().optional().describe("2-letter state abbreviation"),
-    zip: z.string().optional().describe("5-digit ZIP code"),
+    city: z.string().max(100).optional().describe("City name"),
+    state: z.string().max(10).optional().describe("2-letter state abbreviation"),
+    zip: z.string().max(10).optional().describe("5-digit ZIP code"),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
   },
@@ -238,19 +244,23 @@ server.tool(
   {
     street: z
       .string()
+      .max(100)
       .describe("House number and street name, e.g. '1234 Main St'"),
     urb: z
       .string()
+      .max(100)
       .optional()
       .describe("Urbanization name, e.g. 'Urb San Juan' or 'San Juan'"),
-    city: z.string().optional().describe("City name"),
-    municipio: z.string().optional().describe("Municipio name"),
+    city: z.string().max(100).optional().describe("City name"),
+    municipio: z.string().max(100).optional().describe("Municipio name"),
     zip: z
       .string()
+      .max(10)
       .optional()
       .describe("ZIP code (should begin with 006, 007, or 009)"),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
   },
@@ -279,21 +289,25 @@ server.tool(
   {
     address: z
       .string()
+      .max(200)
       .describe(
         "Full address on one line, comma-separated. Example: '101 Marietta St, Atlanta, GA, 30303'"
       ),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
     vintage: z
       .string()
+      .max(50)
       .optional()
       .describe(
         'Vintage name or ID (default: "Current_Current"). Use list_vintages for options.'
       ),
     layers: z
       .string()
+      .max(500)
       .optional()
       .describe(
         'Comma-delimited list of layer IDs or names to include. Use "all" for all layers. Defaults to standard set including State, County, Tract, Block, Congressional Districts, etc.'
@@ -321,20 +335,23 @@ server.tool(
   "find_geographies_parsed",
   "Geocode a parsed US (stateside) address AND return associated Census geographies. At minimum, street and zip OR street, city, and state must be provided. Does NOT support Puerto Rico Urbanization/Municipio.",
   {
-    street: z.string().describe("House number and street name"),
-    city: z.string().optional().describe("City name"),
-    state: z.string().optional().describe("2-letter state abbreviation"),
-    zip: z.string().optional().describe("5-digit ZIP code"),
+    street: z.string().max(100).describe("House number and street name"),
+    city: z.string().max(100).optional().describe("City name"),
+    state: z.string().max(10).optional().describe("2-letter state abbreviation"),
+    zip: z.string().max(10).optional().describe("5-digit ZIP code"),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
     vintage: z
       .string()
+      .max(50)
       .optional()
       .describe('Vintage name or ID (default: "Current_Current")'),
     layers: z
       .string()
+      .max(500)
       .optional()
       .describe(
         'Comma-delimited list of layer IDs or names to include, or "all"'
@@ -363,24 +380,28 @@ server.tool(
   "find_geographies_pr",
   "Geocode a Puerto Rico address AND return associated Census geographies including Urbanization and Municipio information. To submit without Urbanization, provide at minimum street + zip OR street + city + state. To submit with Urbanization, provide at minimum street + urb + municipio.",
   {
-    street: z.string().describe("House number and street name"),
-    urb: z.string().optional().describe("Urbanization name"),
-    city: z.string().optional().describe("City name"),
-    municipio: z.string().optional().describe("Municipio name"),
+    street: z.string().max(100).describe("House number and street name"),
+    urb: z.string().max(100).optional().describe("Urbanization name"),
+    city: z.string().max(100).optional().describe("City name"),
+    municipio: z.string().max(100).optional().describe("Municipio name"),
     zip: z
       .string()
+      .max(10)
       .optional()
       .describe("ZIP code (should begin with 006, 007, or 009)"),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
     vintage: z
       .string()
+      .max(50)
       .optional()
       .describe('Vintage name or ID (default: "Current_Current")'),
     layers: z
       .string()
+      .max(500)
       .optional()
       .describe(
         'Comma-delimited list of layer IDs or names to include, or "all"'
@@ -423,14 +444,17 @@ server.tool(
       .describe("Latitude (Y) in decimal degrees, e.g. 33.75649"),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
     vintage: z
       .string()
+      .max(50)
       .optional()
       .describe('Vintage name or ID (default: "Current_Current")'),
     layers: z
       .string()
+      .max(500)
       .optional()
       .describe(
         'Comma-delimited list of layer IDs or names to include, or "all"'
@@ -459,6 +483,7 @@ server.tool(
   {
     csv_content: z
       .string()
+      .max(5_242_880)
       .optional()
       .describe(
         "Raw CSV content. Each row: UniqueID,Street,City,State,ZIP. For PR addresses with Urbanization: UniqueID,Street,Municipio,State,ZIP,Urbanization. Takes precedence over the addresses array if both are provided."
@@ -479,6 +504,7 @@ server.tool(
       ),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
   },
@@ -494,6 +520,9 @@ server.tool(
       );
     }
     validateCsvSize(csvData);
+    if (Buffer.byteLength(csvData, "utf8") > MAX_CSV_BYTES) {
+      throw new Error("CSV content exceeds the 5 MB size limit.");
+    }
     const result = await batchPost(
       `${BASE_URL}/locations/addressbatch`,
       csvData,
@@ -514,6 +543,7 @@ server.tool(
   {
     csv_content: z
       .string()
+      .max(5_242_880)
       .optional()
       .describe(
         "Raw CSV content. Each row: UniqueID,Street,City,State,ZIP. For PR addresses with Urbanization: UniqueID,Street,Municipio,State,ZIP,Urbanization. Takes precedence over the addresses array."
@@ -532,10 +562,12 @@ server.tool(
       .describe("Array of address objects. Ignored if csv_content is provided."),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
     vintage: z
       .string()
+      .max(50)
       .optional()
       .describe('Vintage name or ID (default: "Current_Current")'),
   },
@@ -551,6 +583,9 @@ server.tool(
       );
     }
     validateCsvSize(csvData);
+    if (Buffer.byteLength(csvData, "utf8") > MAX_CSV_BYTES) {
+      throw new Error("CSV content exceeds the 5 MB size limit.");
+    }
     const result = await batchPost(
       `${BASE_URL}/geographies/addressbatch`,
       csvData,
@@ -574,6 +609,7 @@ server.tool(
   {
     csv_content: z
       .string()
+      .max(5_242_880)
       .optional()
       .describe(
         "Raw CSV content. Each row: UniqueID,Longitude(X),Latitude(Y). Takes precedence over the coordinates array."
@@ -592,10 +628,12 @@ server.tool(
       ),
     benchmark: z
       .string()
+      .max(50)
       .optional()
       .describe('Benchmark name or ID (default: "Public_AR_Current")'),
     vintage: z
       .string()
+      .max(50)
       .optional()
       .describe('Vintage name or ID (default: "Current_Current")'),
   },
@@ -611,6 +649,9 @@ server.tool(
       );
     }
     validateCsvSize(csvData);
+    if (Buffer.byteLength(csvData, "utf8") > MAX_CSV_BYTES) {
+      throw new Error("CSV content exceeds the 5 MB size limit.");
+    }
     const result = await batchPost(
       `${BASE_URL}/geographies/coordinatesbatch`,
       csvData,
